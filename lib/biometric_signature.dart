@@ -356,9 +356,10 @@ class BiometricSignature {
 
   bool _consentIsCurrent(
       ComplianceConfig cfg, int generation, BiometricConsentRecord? grant) {
+    // A stricter policy may have taken effect while the request was pending.
+    if (!identical(_effectiveComplianceConfig, cfg)) return false;
     if (!cfg.policy.requireExplicitConsent) return true;
     if (generation != _revocationGeneration ||
-        !identical(_effectiveComplianceConfig, cfg) ||
         grant == null ||
         !cfg.consentScope.accepts(grant, DateTime.now().toUtc())) {
       return false;

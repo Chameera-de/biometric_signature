@@ -632,6 +632,33 @@ void main() {
           (await api.simplePrompt(promptMessage: 'Confirm')).success, isTrue);
     });
 
+    for (final operation in ['createSignature', 'simplePrompt']) {
+      for (final scenario in ['switch to EU', 'EU throughout', 'unrestricted']) {
+        test('$operation checks policy before dispatch ($scenario)', () async {
+          final strict = ComplianceConfig.forRegion(eu);
+          // Auditing keeps the unrestricted call on the async access path.
+          final unrestricted = ComplianceConfig.forRegion(
+            ComplianceRegion.unrestricted,
+            auditSink: events.add,
+          );
+          BiometricSignature.initialize(
+            scenario == 'EU throughout' ? strict : unrestricted,
+          );
+          int calls() =>
+              fakePlatform.createSignatureCalls + fakePlatform.simplePromptCalls;
+          final pending = operation == 'createSignature'
+              ? api.createSignature(payload: 'sample')
+              : api.simplePrompt(promptMessage: 'Confirm');
+          expect(calls(), 0);
+          if (scenario == 'switch to EU') {
+            BiometricSignature.initialize(strict);
+          }
+          await pending;
+          expect(calls(), scenario == 'unrestricted' ? 1 : 0);
+        });
+      }
+    }
+
     test('revocation cancels a verifier already in progress', () async {
       final pending = Completer<BiometricConsentRecord?>();
       BiometricSignature.initialize(ComplianceConfig.forRegion(eu,
